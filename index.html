@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buku Kas PT Kalimaja Surya Alam</title>
+<style>
+:root{--ink:#202c3e;--nav:#17263d;--blue:#2456cd;--line:#dce4ef;--bg:#f4f7fb;--gray:#52627a;--red:#a72420}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+.app{min-height:100vh;display:grid;grid-template-columns:220px minmax(0,1fr)}
+aside{background:var(--nav);color:white;padding:22px 14px}aside strong{display:block;font-size:21px}aside small{color:#d2deef}
+nav{display:grid;gap:6px;margin-top:20px}nav button{text-align:left;background:transparent;color:white;border:0}nav button:hover,nav button[aria-current]{background:#304665}
+main{width:100%;max-width:1550px;margin:0 auto;padding:24px clamp(12px,3vw,34px);min-width:0}
+h1{font-size:25px;margin:0}h2{font-size:18px;margin:0 0 11px}p{margin:8px 0}
+.top,.actions,.filters{display:flex;flex-wrap:wrap;gap:8px}.top{align-items:flex-start;justify-content:space-between;margin-bottom:16px}
+button,input,select{font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:white;color:var(--ink)}
+button{cursor:pointer;font-weight:650}button.primary{background:var(--blue);border-color:var(--blue);color:white}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #5180ec;outline-offset:2px}
+.danger,.out{color:var(--red)}.in{color:#12663b}.muted,small{color:var(--gray)}
+.cards,.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.cards{margin-bottom:14px}
+.card,.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:15px}.panel{margin-bottom:14px}
+.card strong{display:block;font-size:20px;overflow-wrap:anywhere}
+label{display:grid;gap:4px;font-weight:650;min-width:0}input,select{width:100%;min-width:0;font-weight:400}
+.filters{align-items:end}.filters label{min-width:130px}form .actions{align-self:end}
+.note{padding:9px 11px;background:#edf3ff;border-radius:8px}.error{background:#fff1ef;color:var(--red)}
+.wrap{overflow:auto;border:1px solid var(--line);border-radius:8px}
+table{width:100%;min-width:735px;border-collapse:collapse}
+th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th,tfoot td{background:#f4f7fc}td small{display:block}.num{text-align:right;white-space:nowrap}.empty{text-align:center;padding:20px}
+#printArea{display:none}
+@media(max-width:900px){.app{grid-template-columns:1fr}nav,.cards,.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:510px){.grid{grid-template-columns:1fr}.card strong{font-size:16px}}
+@media print{
+  @page{size:A4 landscape;margin:12mm}
+  body{background:white;color:black}
+  .app{display:none!important}#printArea{display:block}
+  #printArea .wrap{overflow:visible;border:0}table{min-width:0}
+  th,td{font-size:9pt;border:1px solid #b6beca;padding:5px 6px;overflow-wrap:anywhere}
+  thead{display:table-header-group}tfoot{display:table-row-group}tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <strong>Buku Kas</strong><small>PT Kalimaja Surya Alam</small>
+    <nav aria-label="Menu utama">
+      <button type="button" data-page="input" aria-current="page">Input transaksi</button>
+      <button type="button" data-page="transactions">Semua transaksi</button>
+      <button type="button" data-page="journal">Jurnal umum</button>
+      <button type="button" data-page="ledger">Buku besar</button>
+    </nav>
+  </aside>
+  <main>
+    <header class="top">
+      <div><h1 id="pageTitle">Input transaksi</h1><p class="muted">PT Kalimaja Surya Alam</p></div>
+      <div class="actions">
+        <button id="download" type="button">Unduh HTML</button>
+        <button id="csv" type="button">Ekspor CSV</button>
+        <button id="backup" type="button">Cadangkan data</button>
+        <button id="restore" type="button">Pulihkan data</button>
+        <button id="print" type="button" class="primary" aria-expanded="false" aria-controls="printPanel">Cetak laporan</button>
+        <input id="backupFile" type="file" accept=".json,application/json" hidden>
+      </div>
+    </header>
+
+    <section class="cards" aria-label="Ringkasan seluruh periode">
+      <div class="card"><small>Saldo kas dan bank</small><strong id="balance">Rp0</strong></div>
+      <div class="card"><small>Total uang masuk</small><strong id="cashIn">Rp0</strong></div>
+      <div class="card"><small>Total uang keluar</small><strong id="cashOut">Rp0</strong></div>
+      <div class="card"><small>Jumlah transaksi</small><strong id="count">0</strong></div>
+    </section>
+    <p id="storageNote" class="note error" role="alert" hidden></p>
+    <p id="message" class="note" role="status" hidden></p>
+
+    <section id="printPanel" class="panel" hidden>
+      <h2>Pilihan cetak laporan</h2>
+      <p class="muted">Pilihan di sini tidak mengubah filter di layar. Untuk PDF, pilih “Simpan sebagai PDF” di jendela cetak Chrome.</p>
+      <form id="printForm">
+        <div class="filters">
+          <label>Laporan <select id="printReport"><option value="transactions">Daftar transaksi</option><option value="journal">Jurnal umum</option><option value="ledger">Buku besar</option></select></label>
+          <div class="filters" id="printFilters"></div>
+        </div>
+        <p class="actions"><button type="submit" class="primary">Lanjut ke pencetakan</button><button type="button" id="cancelPrint">Batal</button></p>
+      </form>
+    </section>
+
+    <section id="entryPanel" class="panel">
+      <h2 id="formTitle">Catat transaksi baru</h2>
+      <form id="entry" class="grid">
+        <label>Tanggal <input id="date" type="date" required></label>
+        <label>Jenis transaksi <select id="flow"><option value="out">Uang keluar</option><option value="in">Uang masuk</option></select></label>
+        <label>Nominal (Rp) <input id="amount" type="number" min="1" step="1" inputmode="numeric" required></label>
+        <label>Kas/Bank <select id="cash"><option value="1010">1010 — Bank</option><option value="1000">1000 — Kas</option></select></label>
+        <label>Kategori <select id="category" required></select></label>
+        <label>Pihak terkait <input id="contact"></label>
+        <label>Keterangan <input id="description"></label>
+        <label>Nomor bukti <input id="reference"></label>
+        <div class="actions"><button class="primary" id="save" type="submit">Simpan transaksi</button><button id="reset" type="button">Bersihkan</button></div>
+      </form>
+      <p class="muted">Transaksi yang disimpan, diubah, atau dihapus otomatis memperbarui jurnal dan buku besar.</p>
+    </section>
+
+    <section id="deletePanel" class="panel" hidden>
+      <p id="deleteText"></p>
+      <div class="actions"><button type="button" class="danger" id="confirmDelete">Ya, hapus transaksi</button><button type="button" id="cancelDelete">Batal</button></div>
+    </section>
+
+    <section class="panel">
+      <h2 id="reportTitle">Daftar transaksi</h2>
+      <div id="screenFilters" class="filters"></div>
+      <div id="reportBody"><p class="muted">Transaksi tersimpan akan ditampilkan di sini.</p></div>
+    </section>
+
+    <footer><small>HTML ini tidak berisi data transaksi. Agar data lama bisa terbaca, gunakan nama dan lokasi file lama serta profil Chrome yang sama. Simpan file lama dan ekspor CSV sebelum menggantinya. Cadangan JSON dari aplikasi ini bisa dipulihkan; CSV untuk arsip.</small></footer>
+    <noscript>Aktifkan JavaScript untuk menampilkan transaksi dan laporan.</noscript>
+  </main>
+</div>
+<section id="printArea" aria-label="Laporan cetak"></section>
+
+<script>
+"use strict";
+const htmlSource = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+const $ = id => document.getElementById(id);
+const KEY = "buku_kas_sederhana_v2", OLD = "bukuusaha_tx";
+const CASH = new Set(["1000","1010"]);
+const MONTHS = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const MONTH_OPTIONS = [["","Semua bulan"],...MONTHS.map((m,i)=>[String(i+1).padStart(2,"0"),m])];
+const FLOW = [["","Semua jenis"],["in","Uang masuk"],["out","Uang keluar"],["journal","Transfer internal dan nonkas"]];
+const TITLE = {transactions:"Daftar transaksi",journal:"Jurnal umum",ledger:"Buku besar"};
+const ACC = new Map([
+  ["1000","Kas"],["1010","Bank"],["1100","Piutang Usaha"],["1200","Persediaan"],
+  ["1300","Perlengkapan"],["1400","Kendaraan"],["1500","Peralatan"],["1590","Akumulasi Penyusutan"],
+  ["2000","Utang Usaha"],["2100","Utang Gaji"],["2200","Utang Pajak"],["2300","Utang Pinjaman"],
+  ["3000","Modal Pemilik"],["3100","Prive / Penarikan Pemilik"],["4000","Pendapatan Penjualan"],
+  ["4100","Pendapatan Jasa"],["4900","Penerimaan Lain-lain"],["5000","Harga Pokok Penjualan"],
+  ["6000","Beban Gaji / Honor"],["6100","Beban Sewa"],["6200","Beban Listrik dan Air"],
+  ["6300","Beban Transportasi"],["6400","Beban Perlengkapan"],["6500","Beban Administrasi dan Bank"],
+  ["6600","Beban Penyusutan"],["6700","Beban Pajak"],["6800","Beban Internet"],
+  ["6900","Beban Operasional / Lain-lain"]
+]);
+const CAT = {
+  in:[["3000","Setoran Modal"],["2300","Penerimaan Pinjaman"],["4000","Penjualan"],["4100","Pendapatan Jasa"],["1100","Pelunasan Piutang"],["4900",ACC.get("4900")]],
+  out:[...["6900","6100","6000","6200","6300","6400","6500","6700","6800"].map(c=>[c,ACC.get(c)]),
+    ["1200","Pembelian Persediaan"],["2000","Pembayaran Utang Usaha"],["2100","Pembayaran Utang Gaji"],
+    ["2200","Pembayaran Utang Pajak"],["2300","Pembayaran Pokok Pinjaman"],["3100",ACC.get("3100")]]
+};
+
+const blank = ()=>({year:"",month:"",account:"",flow:"",search:""});
+const filters = {transactions:blank(),journal:blank(),ledger:blank()};
+let data=[], page="input", editId=null, deleteId=null, writable=true, printChoice=null;
+const number=new Intl.NumberFormat("id-ID");
+const text=x=>String(x??"");
+const esc=x=>text(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const rp=x=>`${x<0n?"−":""}Rp${number.format(x<0n?-x:x)}`;
+const drcr=x=>x ? `${rp(x<0n?-x:x)} ${x>0n?"debit":"kredit"}` : rp(0n);
+const acc=c=>`${c} — ${ACC.get(c)??"Akun lama"}`;
+const category=t=>`${t.category} — ${CAT[t.flow]?.find(([c])=>c===t.category)?.[1]??ACC.get(t.category)??"Akun lama"}`;
+const kind=t=>t.flow==="in"?"Uang masuk":t.flow==="out"?"Uang keluar":
+  CASH.has(t.debit)&&CASH.has(t.credit)?"Transfer internal":"Transaksi nonkas";
+const pair=t=>t.flow==="journal"?[t.debit,t.credit]:t.flow==="in"?[t.cash,t.category]:[t.category,t.cash];
+const post=t=>{const [d,c]=pair(t),a=BigInt(t.amount);return [[d,a,0n],[c,0n,a]]};
+const byDate=(a,b)=>a.date.localeCompare(b.date);
+const current=()=>page==="input"?"transactions":page;
+const today=()=>new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Jakarta"});
+const dateLabel=s=>`${Number(s.slice(8))} ${MONTHS[Number(s.slice(5,7))-1]} ${s.slice(0,4)}`;
+const id=()=>globalThis.crypto?.randomUUID?.()??`${Date.now()}-${Math.random()}`;
+
+function notify(s="",error=false){
+  const n=$("message");n.textContent=s;n.hidden=!s;n.classList.toggle("error",error);
+}
+function validDate(s){
+  if(typeof s!=="string"||!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d=new Date(s+"T00:00:00Z");
+  return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s;
+}
+function normalize(t,i,legacy){
+  if(!t||!validDate(t.date)) throw Error("Tanggal tidak sah.");
+  const amount=Number(t.amount);
+  if(!Number.isSafeInteger(amount)||amount<1) throw Error("Nominal tidak sah.");
+  const base={id:text(t.id??`lama-${i}`),date:t.date,amount,
+    description:text(t.description??t.desc),contact:text(t.contact),reference:text(t.reference??t.ref)};
+  if(t.flow==="journal"||(legacy&&t.flow!=="in"&&t.flow!=="out")){
+    const reverse=t.side==="credit";
+    const debit=text(t.debit??(reverse?t.counter:t.account)).trim();
+    const credit=text(t.credit??(reverse?t.account:t.counter)).trim();
+    if(!debit||!credit||debit===credit) throw Error("Pasangan akun tidak sah.");
+    const d=CASH.has(debit),c=CASH.has(credit);
+    return d===c?{...base,flow:"journal",debit,credit}:
+      d?{...base,flow:"in",cash:debit,category:credit}:{...base,flow:"out",cash:credit,category:debit};
+  }
+  const cash=text(t.cash??t.cashAccount).trim(),category=text(t.category).trim();
+  if(!["in","out"].includes(t.flow)||!CASH.has(cash)||!category||CASH.has(category)) throw Error("Akun tidak sah.");
+  return {...base,flow:t.flow,cash,category};
+}
+function parse(items,legacy=false){
+  if(!Array.isArray(items)) throw Error("Format data tidak sesuai.");
+  const rows=items.map((t,i)=>normalize(t,i,legacy));
+  if(new Set(rows.map(t=>t.id)).size!==rows.length) throw Error("Ada ID ganda.");
+  return rows;
+}
+function load(){
+  try{
+    const raw=localStorage.getItem(KEY);
+    const old=raw===null?localStorage.getItem(OLD):null;
+    if(raw!==null||old!==null) data=parse(JSON.parse(raw??old),raw===null);
+  }catch{
+    writable=false;
+    $("storageNote").textContent="Data lama tidak dapat dibaca. Penyimpanan dinonaktifkan agar data lama tidak tertimpa.";
+    $("storageNote").hidden=false;
+  }
+}
+function persist(next){
+  if(!writable){notify("Perubahan tidak disimpan karena data lama tidak dapat dibaca.",true);return false}
+  try{localStorage.setItem(KEY,JSON.stringify(next));data=next;return true}
+  catch{notify("Perubahan belum tersimpan. Periksa izin atau kapasitas penyimpanan Chrome.",true);return false}
+}
+function totals(rows){
+  let incoming=0n,outgoing=0n;
+  for(const t of rows){if(t.flow==="in") incoming+=BigInt(t.amount);if(t.flow==="out") outgoing+=BigInt(t.amount)}
+  return [incoming,outgoing];
+}
+function inPeriod(t,f){return (!f.year||t.date.slice(0,4)===f.year)&&(!f.month||t.date.slice(5,7)===f.month)}
+function period(f){
+  return f.month?`${MONTHS[Number(f.month)-1]} ${f.year||"(semua tahun)"}`:
+    f.year?`Januari–Desember ${f.year}`:"Semua tahun, semua bulan";
+}
+function match(t,search){
+  const q=search.trim().toLocaleLowerCase("id-ID");
+  return !q||[t.description,t.contact,t.reference,kind(t),...pair(t).map(acc),t.flow==="journal"?"":category(t)]
+    .join(" ").toLocaleLowerCase("id-ID").includes(q);
+}
+const cell=x=>`<td>${esc(x)}</td>`;
+const money=x=>`<td class="num">${x===null?"—":rp(x)}</td>`;
+const desc=t=>`<td>${esc(t.description||"Transaksi")}${t.contact?`<small>${esc(t.contact)}</small>`:""}</td>`;
+const common=t=>cell(dateLabel(t.date))+cell(t.reference||"—")+desc(t);
+function actions(t,printing){
+  if(printing) return "";
+  if(t.flow==="journal") return cell("Jurnal lama");
+  return `<td><div class="actions"><button type="button" data-act="edit" data-id="${esc(t.id)}">Edit</button><button type="button" class="danger" data-act="delete" data-id="${esc(t.id)}">Hapus</button></div></td>`;
+}
+function table(headers,rows,note,foot=""){
+  return `<p class="note">${esc(note)}</p><div class="wrap"><table>
+    <thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.join("")||`<tr><td class="empty" colspan="${headers.length}">Tidak ada transaksi yang cocok dengan pilihan ini.</td></tr>`}</tbody>
+    ${foot?`<tfoot>${foot}</tfoot>`:""}</table></div>`;
+}
+function render(report,f,printing=false){
+  if(report==="transactions"){
+    const rows=data.filter(t=>inPeriod(t,f)&&(!f.flow||t.flow===f.flow)&&match(t,f.search)).sort((a,b)=>byDate(b,a));
+    const [incoming,outgoing]=totals(rows);
+    const headers=["Jenis","Tanggal","Bukti","Keterangan","Kategori atau akun","Kas/Bank","Nominal"];
+    if(!printing) headers.push("Aksi");
+    return table(headers,rows.map(t=>`<tr><td class="${esc(t.flow)}">${esc(kind(t))}</td>${common(t)}
+      ${cell(t.flow==="journal"?pair(t).map(acc).join(" / "):category(t))}
+      ${cell(ACC.get(t.cash)??"—")}${money(BigInt(t.amount))}${actions(t,printing)}</tr>`),
+      `${period(f)} · ${number.format(rows.length)} transaksi · Masuk ${rp(incoming)} · Keluar ${rp(outgoing)} · Arus kas bersih ${rp(incoming-outgoing)}`);
+  }
+  if(report==="journal"){
+    const items=data.filter(t=>inPeriod(t,f)&&match(t,f.search)).sort(byDate),rows=[];
+    const headers=["Tanggal","Bukti","Keterangan","Akun","Debit","Kredit"];
+    if(!printing) headers.push("Aksi");
+    let debit=0n,credit=0n;
+    for(const t of items) post(t).forEach(([code,d,c],i)=>{
+      debit+=d;credit+=c;
+      rows.push(`<tr>${i?"<td></td><td></td><td></td>":common(t)}${cell(acc(code))}
+        ${money(d||null)}${money(c||null)}${i?(printing?"":"<td></td>"):actions(t,printing)}</tr>`);
+    });
+    const foot=`<tr><th scope="row" colspan="4">Total jurnal</th>${money(debit)}${money(credit)}${printing?"":"<td></td>"}</tr>`;
+    return table(headers,rows,`${period(f)} · ${number.format(items.length)} transaksi`,foot);
+  }
+  const headers=["Tanggal","Bukti","Keterangan","Akun","Debit","Kredit","Saldo berjalan"];
+  if(!printing) headers.push("Aksi");
+  const rows=[],balances=new Map();
+  const start=f.year?`${f.year}-${f.month||"01"}-01`:"";
+  const end=f.year?`${f.year}-${f.month||"12"}`:"";
+  let opening=0n,debit=0n,credit=0n;
+  for(const t of [...data].sort(byDate)){
+    if(end&&t.date.slice(0,7)>end) break;
+    for(const [code,d,c] of post(t)){
+      if(f.account&&code!==f.account) continue;
+      const balance=(balances.get(code)??0n)+d-c;
+      balances.set(code,balance);
+      if(f.account&&start&&t.date<start) opening=balance;
+      if(!inPeriod(t,f)) continue;
+      debit+=d;credit+=c;
+      rows.push(`<tr>${common(t)}${cell(acc(code))}${money(d||null)}${money(c||null)}
+        <td class="num">${esc(drcr(balance))}</td>${actions(t,printing)}</tr>`);
+    }
+  }
+  const details=[period(f),f.account?acc(f.account):"Semua akun",`${number.format(rows.length)} baris mutasi`,
+    `Mutasi debit ${rp(debit)}`,`Mutasi kredit ${rp(credit)}`];
+  if(f.month&&!f.year) details.push("Saldo berjalan juga menghitung bulan sebelumnya yang tidak ditampilkan.");
+  else if(f.account) details.push(`Saldo awal ${drcr(opening)}`,`Saldo akhir ${drcr(balances.get(f.account)??0n)}`);
+  else details.push("Pilih satu akun untuk melihat saldo awal dan akhir.");
+  return table(headers,rows,details.join(" · "));
+}
+function yearOptions(f){
+  const years=new Set([today().slice(0,4),...data.map(t=>t.date.slice(0,4))]);
+  if(f.year) years.add(f.year);
+  return [["","Semua tahun"],...[...years].sort().reverse().map(y=>[y,y])];
+}
+function accountOptions(f){
+  const codes=new Set([...ACC.keys(),...data.flatMap(pair)]);
+  if(f.account) codes.add(f.account);
+  return [["","Semua akun"],...[...codes].sort().map(c=>[c,acc(c)])];
+}
+function fill(el,options,value){
+  el.replaceChildren(...options.map(([code,label])=>new Option(label,code)));
+  el.value=options.some(([code])=>code===value)?value:options[0][0];
+}
+function buildFields(root,report,f,onChange){
+  root.replaceChildren();
+  function add(key,title,options){
+    const label=document.createElement("label"),control=document.createElement(options?"select":"input");
+    label.append(title,control);
+    if(options) fill(control,options,f[key]);
+    else{control.type="search";control.placeholder="Keterangan, bukti, akun";control.value=f[key]}
+    control.addEventListener(options?"change":"input",()=>{f[key]=control.value;onChange()});
+    root.append(label);
+  }
+  add("year","Tahun",yearOptions(f));add("month","Bulan",MONTH_OPTIONS);
+  if(report==="ledger") add("account","Akun",accountOptions(f));
+  if(report==="transactions") add("flow","Jenis transaksi",FLOW);
+  if(report!=="ledger") add("search","Pencarian");
+}
+function showReport(){$("reportBody").innerHTML=render(current(),filters[current()])}
+function refresh(){
+  const [incoming,outgoing]=totals(data);
+  $("balance").textContent=rp(incoming-outgoing);$("cashIn").textContent=rp(incoming);
+  $("cashOut").textContent=rp(outgoing);$("count").textContent=number.format(data.length);
+  buildFields($("screenFilters"),current(),filters[current()],showReport);showReport();
+}
+function openPage(p){
+  page=p;$("entryPanel").hidden=p!=="input";$("deletePanel").hidden=true;deleteId=null;
+  $("pageTitle").textContent=p==="input"?"Input transaksi":p==="transactions"?"Semua transaksi":TITLE[p];
+  $("reportTitle").textContent=TITLE[current()];
+  for(const b of document.querySelectorAll("nav button")){
+    if(b.dataset.page===p)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
+  }
+  refresh();
+}
+function categories(preferred=""){
+  const options=CAT[$("flow").value].map(([c,n])=>[c,`${c} — ${n}`]);
+  if(preferred&&!options.some(([c])=>c===preferred)) options.push([preferred,acc(preferred)]);
+  fill($("category"),options,preferred);
+}
+function reset(){
+  editId=null;$("entry").reset();$("date").value=today();categories("6900");
+  $("formTitle").textContent="Catat transaksi baru";$("save").textContent="Simpan transaksi";
+  $("reset").textContent="Bersihkan";
+}
+$("flow").addEventListener("change",()=>categories());
+$("reset").addEventListener("click",()=>{reset();notify()});
+$("entry").addEventListener("submit",e=>{
+  e.preventDefault();
+  let t;
+  try{
+    t=normalize({id:editId??id(),date:$("date").value,amount:$("amount").value,flow:$("flow").value,
+      cash:$("cash").value,category:$("category").value,contact:$("contact").value.trim(),
+      description:$("description").value.trim(),reference:$("reference").value.trim()},0,false);
+  }catch(err){notify(err.message,true);return}
+  if(!persist(editId===null?[...data,t]:data.map(row=>row.id===editId?t:row))) return;
+  const f=filters.transactions;
+  const visible=inPeriod(t,f)&&(!f.flow||f.flow===t.flow)&&match(t,f.search);
+  reset();refresh();
+  notify(visible?"Transaksi tersimpan. Jurnal dan buku besar diperbarui.":"Transaksi tersimpan. Ubah filter untuk melihatnya di daftar.");
+});
+$("reportBody").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-act]");
+  if(!b) return;
+  const t=data.find(row=>row.id===b.dataset.id);
+  if(!t||t.flow==="journal") return;
+  if(b.dataset.act==="edit"){
+    openPage("input");editId=t.id;
+    for(const key of ["date","amount","flow","cash","contact","description","reference"]) $(key).value=t[key];
+    categories(t.category);
+    $("formTitle").textContent="Edit transaksi";$("save").textContent="Simpan perubahan";
+    $("reset").textContent="Batalkan edit";$("date").focus();
+  }else{
+    deleteId=t.id;$("deleteText").textContent=`Hapus transaksi “${t.description||kind(t)}” dari daftar, jurnal, dan buku besar?`;
+    $("deletePanel").hidden=false;$("cancelDelete").focus();
+  }
+});
+function cancelDelete(){deleteId=null;$("deletePanel").hidden=true}
+$("cancelDelete").addEventListener("click",cancelDelete);
+$("confirmDelete").addEventListener("click",()=>{
+  if(deleteId===null||!persist(data.filter(t=>t.id!==deleteId))) return;
+  if(editId===deleteId) reset();
+  cancelDelete();refresh();notify("Transaksi dihapus dan laporan diperbarui.");
+});
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>openPage(b.dataset.page)));
+
+let draftPrint=blank();
+function printFields(copyPeriod=null){
+  const report=$("printReport").value;
+  draftPrint={...filters[report],...(copyPeriod??{})};
+  buildFields($("printFilters"),report,draftPrint,()=>{});
+}
+function togglePrint(open){
+  $("printPanel").hidden=!open;$("print").setAttribute("aria-expanded",String(open));
+  if(open){$("printReport").value=current();printFields();$("printReport").focus()}
+  else $("print").focus();
+}
+$("print").addEventListener("click",()=>togglePrint($("printPanel").hidden));
+$("cancelPrint").addEventListener("click",()=>togglePrint(false));
+$("printReport").addEventListener("change",()=>printFields({year:draftPrint.year,month:draftPrint.month}));
+function drawPrint(report,f){
+  const details=[`Periode: ${period(f)}`];
+  if(report==="ledger") details.push(`Akun: ${f.account?acc(f.account):"Semua akun"}`);
+  if(report==="transactions") details.push(`Jenis: ${FLOW.find(([key])=>key===f.flow)?.[1]??"Semua jenis"}`);
+  if(report!=="ledger"&&f.search.trim()) details.push(`Pencarian: ${f.search.trim()}`);
+  $("printArea").innerHTML=`<header><strong>PT Kalimaja Surya Alam</strong><h1>${esc(TITLE[report])}</h1><p>${esc(details.join(" · "))}</p></header>`+render(report,f,true);
+}
+$("printForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  printChoice={report:$("printReport").value,f:{...draftPrint}};
+  drawPrint(printChoice.report,printChoice.f);togglePrint(false);window.print();
+});
+window.addEventListener("beforeprint",()=>{
+  const choice=printChoice??{report:current(),f:filters[current()]};
+  drawPrint(choice.report,choice.f);
+});
+window.addEventListener("afterprint",()=>{printChoice=null});
+
+function file(name,content,type){
+  const url=URL.createObjectURL(new Blob([content],{type}));
+  const link=document.createElement("a");
+  link.href=url;link.download=name;document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+$("download").addEventListener("click",()=>file("buku-kas-pt-kalimaja-surya-alam.html",htmlSource,"text/html;charset=utf-8"));
+$("backup").addEventListener("click",()=>{
+  if(!writable){notify("Data tidak terbaca, jadi cadangan tidak dibuat.",true);return}
+  file(`cadangan-buku-kas-${today()}.json`,JSON.stringify({format:"buku-kas-kalimaja",transactions:data}),"application/json");
+});
+$("restore").addEventListener("click",()=>{
+  if(!writable||data.length){notify("Pulihkan cadangan hanya pada aplikasi dengan daftar kosong dan penyimpanan yang dapat dibaca.",true);return}
+  $("backupFile").click();
+});
+$("backupFile").addEventListener("change",async e=>{
+  const chosen=e.target.files[0];e.target.value="";
+  if(!chosen) return;
+  try{
+    const raw=JSON.parse(await chosen.text());
+    if(raw?.format!=="buku-kas-kalimaja") throw Error();
+    const next=parse(raw.transactions);
+    if(data.length){notify("Pemulihan dibatalkan karena daftar sudah berisi transaksi.",true);return}
+    if(persist(next)){refresh();notify(`${number.format(next.length)} transaksi dipulihkan.`)}
+  }catch{notify("Berkas cadangan tidak valid. Data tidak diubah.",true)}
+});
+$("csv").addEventListener("click",()=>{
+  if(!writable){notify("Data tidak terbaca, jadi CSV tidak dibuat.",true);return}
+  const rows=[["Tanggal","Jenis","Bukti","Keterangan","Pihak terkait","Akun debit","Akun kredit","Nominal (Rp)"],
+    ...[...data].sort(byDate).map(t=>[t.date,kind(t),t.reference,t.description,t.contact,...pair(t).map(acc),t.amount])];
+  const quote=v=>{
+    let s=text(v);
+    if(typeof v==="string"&&(/^\s*[=+\-@]/.test(s)||/^[\t\r\n]/.test(s))) s="'"+s;
+    return `"${s.replaceAll('"','""')}"`;
+  };
+  file(`buku-kas-${today()}.csv`,"\uFEFF"+rows.map(row=>row.map(quote).join(",")).join("\r\n"),"text/csv;charset=utf-8");
+});
+
+load();reset();openPage("input");
+</script>
+</body>
+</html>
